@@ -1,0 +1,47 @@
+services:
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: occ_postgres_db
+    environment:
+      POSTGRES_DB: pissir_occ
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"   # 5433: evita conflitti con un PostgreSQL installato localmente
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pissir_occ"]
+      interval: 5s
+      retries: 10
+    networks:
+      - ferrovia-net
+
+  mosquitto-broker:
+    image: eclipse-mosquitto:2.0
+    container_name: occ_mqtt_broker
+    ports:
+      - "8883:8883"   # MQTT su TLS (unica porta esposta)
+    # password e ACL vengono copiati con permessi 0700 di proprietà dell'utente mosquitto
+    # (i bind mount da Windows non conservano proprietario e permessi)
+    command: >
+      sh -c "cp /pissir/passwd /pissir/acl /mosquitto/config/ &&
+             chown mosquitto:mosquitto /mosquitto/config/passwd /mosquitto/config/acl &&
+             chmod 0700 /mosquitto/config/passwd /mosquitto/config/acl &&
+             exec /usr/sbin/mosquitto -c /pissir/mosquitto.conf"
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/pissir/mosquitto.conf:ro
+      - ./infra/mosquitto/passwd:/pissir/passwd:ro
+      - ./infra/mosquitto/acl:/pissir/acl:ro
+      - ./infra/certs:/pissir/certs:ro
+      - mosquitto_data:/mosquitto/data
+    networks:
+      - ferrovia-net
+
+volumes:
+  postgres_data:
+  mosquitto_data:
+
+networks:
+  ferrovia-net:
+    driver: bridge

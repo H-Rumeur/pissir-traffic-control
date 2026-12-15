@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="it" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OCC · Centrale Operativa Ferroviaria</title>
+  <meta name="description" content="Monitoraggio e gestione del traffico ferroviario in tempo reale">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b82f6'/%3E%3Cpath d='M9 22h14M11 25l2-3m8 3-2-3M11 8h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Zm-2 6h14' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // tema applicato prima del rendering per evitare lampi di colore
+    try { const t = localStorage.getItem('occ.tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="app" aria-live="polite"></div>
+  <div id="toasts" class="toasts" role="status"></div>
+  <div id="overlay-root"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

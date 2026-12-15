@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Tutti i treni" type="CompoundRunConfigurationType">
+    <toRun name="Treno FR9510" type="Application" />
+    <toRun name="Treno IC651" type="Application" />
+    <toRun name="Treno RV2217" type="Application" />
+    <toRun name="Treno R10432" type="Application" />
+    <toRun name="Treno RV2750" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>

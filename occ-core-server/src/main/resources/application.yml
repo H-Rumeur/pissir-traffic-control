@@ -1,0 +1,66 @@
+server:
+  # 8443 in HTTPS (keystore trovato in infra/certs, vedi OccCoreServerApplication), altrimenti 8080
+  port: ${OCC_PORT:8080}
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: occ-core-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/pissir_occ}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      # lo storico dei transiti deve sopravvivere ai riavvii della centrale
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+
+springdoc:
+  swagger-ui:
+    path: /api-docs.html
+  api-docs:
+    path: /api-docs
+
+logging:
+  level:
+    com.upo.pissir: INFO
+    org.hibernate.orm.deprecation: ERROR
+    org.hibernate.orm.jdbc.warn: ERROR
+    org.springdoc: ERROR
+
+occ:
+  mqtt:
+    url: ${MQTT_URL:ssl://localhost:8883}
+    # vuoto = cerca infra/certs/ca.crt risalendo dalla working directory
+    ca: ${MQTT_CA:}
+    username: ${MQTT_USER:occ}
+    password: ${MQTT_PASSWORD:occ-pissir}
+    client-id: occ-core
+  simulazione:
+    # millisecondi reali per un minuto simulato: deve coincidere con SIM_MS_PER_MINUTO degli agenti edge
+    ms-per-minuto: ${SIM_MS_PER_MINUTO:1000}
+    sosta-minuti: ${SIM_SOSTA_MINUTI:2}
+  monitoraggio:
+    heartbeat-timeout-sec: 10
+    # un treno è "fermo tra due stazioni" se supera l'orario d'arrivo previsto oltre questa tolleranza
+    tolleranza-fermo-percento: 60
+    tolleranza-fermo-minima-min: 5
+    soglia-avviso-ritardo-min: 3
+  riparazione:
+    # durata simulata dell'intervento della squadra inviata dal tecnico
+    durata-sec: 15
+  sicurezza:
+    durata-sessione-ore: 8
+  # utenti creati al primo avvio (credenziali di sviluppo, da cambiare in produzione)
+  utenti-iniziali:
+    - username: admin
+      password: ${OCC_ADMIN_PASSWORD:Admin#2026}
+      nome: Amministratore di rete
+      ruolo: ADMIN
+    - username: tecnico
+      password: ${OCC_TECNICO_PASSWORD:Tecnico#2026}
+      nome: Tecnico di turno
+      ruolo: TECNICO

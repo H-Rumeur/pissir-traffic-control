@@ -1,0 +1,20 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Simulazione completa" type="CompoundRunConfigurationType">
+    <toRun name="OCC - Centrale Operativa" type="Application" />
+    <toRun name="Stazione Torino" type="Application" />
+    <toRun name="Stazione Vercelli" type="Application" />
+    <toRun name="Stazione Novara" type="Application" />
+    <toRun name="Stazione Milano" type="Application" />
+    <toRun name="Stazione Asti" type="Application" />
+    <toRun name="Stazione Alessandria" type="Application" />
+    <toRun name="Stazione Pavia" type="Application" />
+    <toRun name="Stazione Piacenza" type="Application" />
+    <toRun name="Stazione Genova" type="Application" />
+    <toRun name="Treno FR9510" type="Application" />
+    <toRun name="Treno IC651" type="Application" />
+    <toRun name="Treno RV2217" type="Application" />
+    <toRun name="Treno R10432" type="Application" />
+    <toRun name="Treno RV2750" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>

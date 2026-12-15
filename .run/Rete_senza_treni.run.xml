@@ -1,0 +1,15 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Rete senza treni" type="CompoundRunConfigurationType">
+    <toRun name="OCC - Centrale Operativa" type="Application" />
+    <toRun name="Stazione Torino" type="Application" />
+    <toRun name="Stazione Vercelli" type="Application" />
+    <toRun name="Stazione Novara" type="Application" />
+    <toRun name="Stazione Milano" type="Application" />
+    <toRun name="Stazione Asti" type="Application" />
+    <toRun name="Stazione Alessandria" type="Application" />
+    <toRun name="Stazione Pavia" type="Application" />
+    <toRun name="Stazione Piacenza" type="Application" />
+    <toRun name="Stazione Genova" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>

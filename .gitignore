@@ -1,0 +1,12 @@
+target/
+logs/
+data/
+*.iml
+.idea/workspace.xml
+.mvn/wrapper/maven-wrapper.jar
+
+# materiale crittografico generato da infra/genera-certificati.sh e infra/mosquitto/genera-passwd.sh
+infra/certs/
+infra/mosquitto/passwd
+
+_archivio-versione-precedente/

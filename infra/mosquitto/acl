@@ -1,0 +1,21 @@
+# Controllo accessi per ruolo (principio del privilegio minimo).
+
+# Centrale operativa: accesso completo all'albero ferrovia/
+user occ
+topic readwrite ferrovia/#
+
+# Nodi stazione e sensori
+user stazione
+topic readwrite ferrovia/stazioni/#
+topic write ferrovia/occ/richieste/#
+topic write ferrovia/treni/+/comandi
+topic read ferrovia/allarmi
+
+# Treni (digital twin)
+user treno
+topic write ferrovia/treni/registrazione
+topic write ferrovia/treni/+/telemetria
+topic read ferrovia/treni/+/comandi
+topic write ferrovia/stazioni/+/sensori/+/trigger
+topic write ferrovia/stazioni/+/partenze
+topic read ferrovia/allarmi
