@@ -1,109 +1,127 @@
-# PISSIR · Monitoraggio e gestione del traffico ferroviario
+# PISSIR · Railway Traffic Monitoring & Control
 
-Sistema distribuito a tre livelli (edge → broker MQTT → centrale operativa) per il monitoraggio in tempo reale
-di una rete ferroviaria simulata. Ogni stazione, ogni sensore e ogni treno è un processo indipendente che
-comunica solo tramite topic MQTT su TLS; la centrale operativa (OCC) espone API REST e una web app per
-amministratori e tecnici.
+> 🇮🇹 Versione italiana: [README.it.md](README.it.md) · Technical report (Italian): [`docs/RELAZIONE.md`](docs/RELAZIONE.md)
 
-| Modulo | Ruolo | Tecnologie |
+A three-tier distributed system (**edge → MQTT broker → operations control centre**) that monitors a simulated
+railway network in real time. Every station, every sensor and every train runs as an independent process and
+communicates **only through MQTT topics over TLS**. The Operations Control Centre (OCC) ingests the events,
+runs the traffic logic, detects faults and exposes a REST API plus a web console for administrators and technicians.
+
+University project — *PISSIR* course, Bachelor's in Computer Science, University of Eastern Piedmont (UPO).
+
+## Architecture
+
+| Module | Role | Tech |
 |---|---|---|
-| `pissir-common` | Contratto di comunicazione: topic, messaggi JSON, connettore MQTT/TLS | Java 21, Eclipse Paho, Jackson |
-| `occ-core-server` | Centrale operativa: ingestion, traffic logic engine, fault manager, alerting, REST, web app | Spring Boot 4, JPA, PostgreSQL |
-| `station-node` | Nodo stazione (logic controller, buffer locale persistente, heartbeat) + sensori IN/OUT | Java 21, Paho |
-| `train-agent` | Digital twin del treno con motore a eventi discreti | Java 21, Paho |
-| `infra/` | Broker Mosquitto (TLS, utenti, ACL), certificati | Docker, OpenSSL |
+| `pissir-common` | Communication contract: topics, JSON messages, MQTT/TLS connector | Java 21, Eclipse Paho, Jackson |
+| `occ-core-server` | Control centre: event ingestion, traffic logic engine, fault manager, alerting, REST API, web app | Spring Boot 4, JPA, PostgreSQL |
+| `station-node` | Station node (logic controller, persistent local buffer, heartbeat) + IN/OUT sensors | Java 21, Paho |
+| `train-agent` | Train digital twin driven by a discrete-event engine | Java 21, Paho |
+| `infra/` | Mosquitto broker (TLS, users, ACLs) and certificates | Docker, OpenSSL |
 
-La relazione tecnica è in [`docs/RELAZIONE.md`](docs/RELAZIONE.md).
+**Highlights**
+- Fully event-driven: components never call each other directly, only publish/subscribe on MQTT.
+- TLS everywhere with a project-private CA: the broker only listens on its TLS port and the web console is served over HTTPS.
+- Least-privilege MQTT: per-role users and ACLs (`occ`, `stazione`, `treno`) restrict who can publish or subscribe where.
+- Resilience: MQTT *Last Will* detects crashed stations, stations buffer transits on disk while offline
+  and replay them on reconnection, silent sensors are detected (fail-stop).
+- Role-based web console: `admin` manages routes, trains and simulated faults; `tecnico` dispatches repair crews.
 
-## Requisiti
+## Requirements
 
-- Windows 10/11 con **Docker Desktop** avviato
-- **JDK 21** (anche quello scaricato da IntelliJ in `%USERPROFILE%\.jdks`)
-- **Git for Windows** (fornisce `bash` e `openssl` usati per generare i certificati)
+- Windows 10/11 with **Docker Desktop** running
+- **JDK 21**
+- **Git for Windows** (provides `bash` and `openssl`, used to generate the certificates)
 
-Maven non è necessario: il progetto include il Maven Wrapper (`mvnw.cmd`).
+Maven is not required: the project ships with the Maven Wrapper (`mvnw.cmd`).
 
-## Avvio rapido
+## Quick start
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/setup.ps1     # una volta: certificati, utenti MQTT, Docker, build + test
-powershell -ExecutionPolicy Bypass -File scripts/avvia.ps1     # centrale + 9 stazioni + 5 treni, ognuno nella sua finestra
-powershell -ExecutionPolicy Bypass -File scripts/ferma.ps1     # arresta tutti i processi Java della simulazione
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1   # once: certificates, MQTT users, Docker, build + tests
+powershell -ExecutionPolicy Bypass -File scripts/avvia.ps1   # control centre + 9 stations + 5 trains, each in its own window
+powershell -ExecutionPolicy Bypass -File scripts/ferma.ps1   # stops every Java process of the simulation
 ```
 
-`avvia.ps1 -Minimizzate` apre le finestre ridotte a icona; `-SenzaTreni` avvia solo centrale e stazioni.
+`avvia.ps1 -Minimizzate` starts the windows minimised; `-SenzaTreni` starts only the control centre and stations.
 
-La console web è su **https://localhost:8443** (documentazione API interattiva: `/api-docs.html`).
-Il certificato è firmato dalla CA privata del progetto: il browser mostra un avviso finché la CA non viene
-considerata attendibile. Per eliminarlo (solo sul proprio PC di sviluppo):
+The web console runs on **https://localhost:8443** (interactive API docs: `/api-docs.html`).
+The certificate is signed by the project's private CA, so the browser shows a warning until you trust it
+(on your own development machine only):
 
 ```powershell
 certutil -user -addstore Root infra\certs\ca.crt
 ```
 
-### Credenziali di sviluppo
+## ⚠️ Demo credentials
 
-Definite in `occ-core-server/src/main/resources/application.yml` (`occ.utenti-iniziali`) e sovrascrivibili con le
-variabili `OCC_ADMIN_PASSWORD` / `OCC_TECNICO_PASSWORD`. Gli utenti MQTT (`occ`, `stazione`, `treno`) sono in
-`infra/mosquitto/genera-passwd.sh`.
+To make the simulation runnable in one command, the project ships with **development-only default credentials**:
+the PostgreSQL user in `docker-compose.yml`, the MQTT users in `infra/mosquitto/genera-passwd.sh`, and the web
+console accounts `admin` / `tecnico` in `occ-core-server/src/main/resources/application.yml`.
 
-| Utente | Ruolo | Può |
+They only protect services bound to `localhost`. **Change them before any real deployment** — every one of them
+can be overridden with an environment variable:
+
+| Variable | Overrides |
+|---|---|
+| `DB_USER` / `DB_PASSWORD` | PostgreSQL credentials |
+| `MQTT_OCC_PASSWORD`, `MQTT_STAZIONE_PASSWORD`, `MQTT_TRENO_PASSWORD` | MQTT users generated by `genera-passwd.sh` |
+| `MQTT_USER` / `MQTT_PASSWORD` | MQTT credentials used by a component |
+| `OCC_ADMIN_PASSWORD` / `OCC_TECNICO_PASSWORD` | Web console accounts |
+| `OCC_KEYSTORE_PASSWORD` | HTTPS keystore password |
+
+| Account | Role | Can |
 |---|---|---|
-| `admin` | Amministratore | vedere il traffico, creare/modificare/eliminare tratte, sopprimere e riattivare treni, simulare guasti (demo) |
-| `tecnico` | Tecnico | vedere il traffico e le tratte, inviare squadre a riparare le stazioni guaste |
+| `admin` | Administrator | see live traffic, create/edit/delete routes, suspend and resume trains, simulate faults |
+| `tecnico` | Technician | see traffic and routes, dispatch repair crews to faulty stations |
 
-## Scenari dimostrativi
+## Demo scenarios
 
-Nelle finestre dei processi si digitano comandi (`aiuto` per l'elenco).
+Commands are typed in the console window of each process (`aiuto` lists them).
 
-| Scenario | Come | Cosa si osserva |
+| Scenario | How | What you see |
 |---|---|---|
-| Guasto permanente | finestra stazione: `guasto DERAGLIAMENTO` (oppure admin → Stazioni → *Simula guasto*) | allarme critico, treni **trattenuti** in quella stazione; il tecnico invia una squadra da *Guasti*; a riparazione completata la stazione riceve `RIPRISTINO` e rilascia i treni |
-| Guasto sensore (fail-stop) | finestra stazione: `sensore in stop` | dopo 6 s la stazione segnala il sensore silente → stazione *degradata*, allarme |
-| Caduta della stazione | chiudere la finestra della stazione | il broker pubblica il *Last Will*: la centrale marca subito la stazione *non raggiungibile*; riaprendola il guasto si chiude da solo |
-| Disconnessione dalla centrale | finestra stazione: `offline 30` | i transiti finiscono nel buffer locale (file `data/stazione-*/buffer.json`) e vengono reinviati alla riconnessione (marcati *differiti* nello storico) |
-| Treno fermo in linea | finestra treno: `blocca` (poi `riparti`) | superata la tolleranza sull'orario previsto: allarme "treno fermo tra A e B" |
-| Modifica di una tratta | admin → Tratte → *Modifica* | l'editor propone solo stazioni collegate; il treno segue il nuovo itinerario dalla fermata successiva |
+| Permanent fault | station window: `guasto DERAGLIAMENTO` (or admin → Stations → *Simulate fault*) | critical alert, trains **held** at that station; the technician sends a crew; once repaired the station receives `RIPRISTINO` and releases the trains |
+| Sensor failure (fail-stop) | station window: `sensore in stop` | after 6 s the station reports the silent sensor → station *degraded*, alert |
+| Station crash | close the station window | the broker publishes its *Last Will*: the OCC marks the station *unreachable* immediately; reopening it closes the fault |
+| Disconnection from the OCC | station window: `offline 30` | transits go to the local buffer (`data/stazione-*/buffer.json`) and are replayed on reconnection (flagged *deferred* in the history) |
+| Train stopped on the line | train window: `blocca` (then `riparti`) | once the delay tolerance is exceeded: alert "train stopped between A and B" |
+| Route change | admin → Routes → *Edit* | the editor only offers connected stations; the train follows the new itinerary from its next stop |
 
-## Configurazione
+## Configuration
 
-| Variabile | Default | Significato |
+| Variable | Default | Meaning |
 |---|---|---|
-| `MQTT_URL` | `ssl://localhost:8883` | broker (tutti i componenti) |
-| `MQTT_CA` | `infra/certs/ca.crt` (cercato risalendo dalla working dir) | CA per la verifica TLS |
-| `MQTT_USER` / `MQTT_PASSWORD` | per componente | credenziali MQTT |
-| `SIM_MS_PER_MINUTO` | `1000` | ms reali per minuto simulato (**uguale** su centrale e agenti) |
-| `SIM_SOSTA_MINUTI` | `2` | sosta standard in stazione |
-| `DB_URL` | `jdbc:postgresql://localhost:5433/pissir_occ` | database (porta 5433 per non collidere con un PostgreSQL locale) |
-| `OCC_HTTPS` | abilitato se esiste `infra/certs/occ-https.p12` | `false` per servire la web app in HTTP su 8080 |
+| `MQTT_URL` | `ssl://localhost:8883` | broker (all components) |
+| `MQTT_CA` | `infra/certs/ca.crt` (searched upwards from the working dir) | CA used for TLS verification |
+| `SIM_MS_PER_MINUTO` | `1000` | real milliseconds per simulated minute (**must match** on OCC and agents) |
+| `SIM_SOSTA_MINUTI` | `2` | standard dwell time at a station |
+| `DB_URL` | `jdbc:postgresql://localhost:5433/pissir_occ` | database (port 5433 to avoid clashing with a local PostgreSQL) |
+| `OCC_HTTPS` | enabled if `infra/certs/occ-https.p12` exists | `false` serves the web app over HTTP on 8080 |
 
-## Avvio da IntelliJ IDEA
+## Running from IntelliJ IDEA
 
-1. Aprire la cartella del progetto e ricaricare Maven (finestra *Maven* → *Reload All Maven Projects*):
-   devono comparire i moduli `pissir-common`, `occ-core-server`, `station-node`, `train-agent`. SDK: JDK 21.
-2. Avviare Docker (`docker compose up -d`) e generare i certificati una volta (`scripts\setup.ps1`).
-3. Nel menu delle configurazioni di esecuzione (cartella **PISSIR**, file in `.run/`) scegliere:
-   - **Simulazione completa**: centrale + 9 stazioni + 5 treni, ognuno con la propria console;
-   - **Rete senza treni** e poi **Tutti i treni** (o i singoli `Treno …`) per avviarli in un secondo momento;
-   - le singole `Stazione …` / `Treno …` per riavviare un componente.
+1. Open the project folder and reload Maven: the modules `pissir-common`, `occ-core-server`, `station-node`
+   and `train-agent` must appear. SDK: JDK 21.
+2. Start Docker (`docker compose up -d`) and generate the certificates once (`scripts\setup.ps1`).
+3. Pick a run configuration from the **PISSIR** folder (files in `.run/`): *Simulazione completa* (everything),
+   *Rete senza treni* then *Tutti i treni*, or a single `Stazione …` / `Treno …`.
+   Start order does not matter: components retry connection and registration.
 
-   I comandi di simulazione (`aiuto`, `guasto`, `offline 30`, `blocca`…) si digitano nella console della
-   stazione o del treno. L'ordine di avvio non conta: i componenti ritentano la connessione e la registrazione.
-
-## Avvio dei singoli componenti (terminale)
+## Running single components
 
 ```powershell
 java -jar occ-core-server\target\occ-core-server.jar
-java -jar station-node\target\station-node.jar --stazione=torino             # stazione + sensori
+java -jar station-node\target\station-node.jar --stazione=torino               # station + sensors
 java -jar station-node\target\station-node.jar --stazione=torino --sensori=esterni
-java -jar station-node\target\station-node.jar --stazione=torino --sensore=in   # sensore come processo separato
+java -jar station-node\target\station-node.jar --stazione=torino --sensore=in   # sensor as a separate process
 java -jar train-agent\target\train-agent.jar --treno=FR9510
 ```
 
-## Test
+## Tests
 
 ```powershell
 .\mvnw.cmd test
 ```
 
-Test unitari su calcolo della prossima stazione, validazione delle tratte e persistenza del buffer locale.
+Unit tests cover next-station computation, route validation and local buffer persistence.
